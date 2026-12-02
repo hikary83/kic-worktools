@@ -30,14 +30,14 @@
     }
   </script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <link href="css/kic-theme.css?v=3.2.2" rel="stylesheet" />
+  <link href="css/kic-theme.css?v=3.2.3" rel="stylesheet" />
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Marked.js Markdown Parser CDN -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="js/config.js?v=3.2.2"></script>
-  <script src="js/kic-sidebar.js?v=3.2.2"></script>
-  <script src="js/kic-common.js?v=3.2.2"></script>
+  <script src="js/config.js?v=3.2.3"></script>
+  <script src="js/kic-sidebar.js?v=3.2.3"></script>
+  <script src="js/kic-common.js?v=3.2.3"></script>
   <style>
     body {
       font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif !important;
@@ -795,7 +795,6 @@
       const lastDate = new Date(currentCalYear, currentCalMonth + 1, 0).getDate();
 
       // 1. 이번 달 플랜 추출 및 월간 요약 통계 계산
-      const targetMonthStr = `${currentCalMonth + 1}월`;
       const targetMonthPad = String(currentCalMonth + 1).padStart(2, '0');
 
       const monthPlans = blogPlans.filter(p => {
@@ -805,8 +804,8 @@
         const pFullDate = String(p.fullDate || '');
 
         const yearMatch = !pYear || pYear.includes(String(currentCalYear)) || pFullDate.includes(String(currentCalYear));
-        const monthMatch = pMonth === targetMonthStr || 
-                           pMonth.includes(targetMonthStr) || 
+        // 월은 숫자로 비교합니다(글자 포함으로 보면 「11월」에 「1월」, 「12월」에 「2월」이 걸림).
+        const monthMatch = Number((pMonth.match(/(\d{1,2})\s*월/) || [])[1]) === currentCalMonth + 1 ||
                            pDate.startsWith(targetMonthPad + '.') || 
                            pDate.includes(`.${targetMonthPad}.`) ||
                            pFullDate.includes(`-${targetMonthPad}-`) ||
