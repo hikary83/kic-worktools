@@ -210,8 +210,28 @@ function onOpen() {
 
 function insertNewIssueRow() {
   const sheet = getMainSheet();
-  sheet.insertRowBefore(3); 
-  sheet.getRange(3, 2).activate(); 
+  sheet.insertRowBefore(3);
+  copyIssueDropdowns_(sheet, 3);
+  sheet.getRange(3, 2).activate();
+}
+
+// 맨 위에 넣은 행은 제목 행 모양만 물려받아 드롭다운이 없습니다. 바로 아래(마지막 행이면 위) 행의 드롭다운을 복사합니다.
+// 이미 저장된 등록을 실패로 바꾸지 않도록 오류는 기록만 합니다.
+function copyIssueDropdowns_(sheet, rowIndex) {
+  try {
+    const from = rowIndex < sheet.getLastRow() ? rowIndex + 1 : rowIndex - 1;
+    if (from < START_ROW) return;
+    sheet.getRange(from, 1, 1, JIRA_LINKED_COLUMN)
+      .copyTo(sheet.getRange(rowIndex, 1, 1, JIRA_LINKED_COLUMN), SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION, false);
+  } catch (error) {
+    console.log('dropdown copy failed: row ' + rowIndex);
+  }
+}
+
+// 「기능개선」「단순문의」처럼 띄어쓰기만 다른 유형은 시트 드롭다운 값으로 맞춥니다.
+function normalizeIssueType_(value) {
+  const text = String(value || '').trim();
+  return ['데이터 수정', '단순 문의', '기능 개선'].find(function(type) { return type.replace(' ', '') === text.replace(/\s/g, ''); }) || text;
 }
 
 function handleEdit(e) {
@@ -1396,7 +1416,7 @@ function addIssueFromDashboard(formData) {
       identity.date,
       formData.requester || '',
       formData.system || '',
-      formData.type || '',
+      normalizeIssueType_(formData.type),
       formData.priority || '보통',
       formData.menu || '',
       formData.title || '',
@@ -1413,9 +1433,11 @@ function addIssueFromDashboard(formData) {
     ]];
 
     // [v15] A:S를 한 번에 기록해 Spreadsheet 서비스 호출 횟수를 크게 줄입니다.
+    // 중간에 넣은 행은 윗행의 「입력 거부」 드롭다운을 물려받습니다. 목록에 없는 값 때문에 빈 행만 남지 않게 풀고 적은 뒤 다시 붙입니다.
     markApiDiagnosticStage('sheet_write');
-    sheet.getRange(targetRow, 1, 1, JIRA_LINKED_COLUMN).setValues(rowValues);
+    sheet.getRange(targetRow, 1, 1, JIRA_LINKED_COLUMN).clearDataValidations().setValues(rowValues);
     markApiDiagnosticStage('sheet_format');
+    copyIssueDropdowns_(sheet, targetRow);
     sheet.getRange(targetRow, 3).setNumberFormat(NUMBER_FORMAT_DT);
     // 중간 등록과 같은 형식으로 원문 작성일시를 남겨, 이후 위치 계산에서 확인된 시각으로 씁니다.
     sheet.getRange(targetRow, 1).setNote('원문 작성일시(한국시간): ' + source.date + ' ' + source.time);

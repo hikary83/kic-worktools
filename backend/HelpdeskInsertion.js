@@ -615,6 +615,12 @@ function hdInsertBatchRequests_(sheet, snapshot, plan, form, token) {
   requests.push({ updateCells: { start: { sheetId: sheetId, rowIndex: index, columnIndex: 0 }, rows: [{ values: cells }], fields: 'userEnteredValue,note' } });
   requests.push({ repeatCell: { range: { sheetId: sheetId, startRowIndex: index, endRowIndex: index + 1, startColumnIndex: 2, endColumnIndex: 3 },
     cell: { userEnteredFormat: { numberFormat: { type: 'DATE_TIME', pattern: NUMBER_FORMAT_DT } } }, fields: 'userEnteredFormat.numberFormat' } });
+  // 맨 위에 들어가면 제목 행을 물려받아 드롭다운이 없습니다. 바로 아래(마지막 행이면 위) 행의 드롭다운을 복사합니다.
+  const from = index + 1 < snapshot.allValues.length + START_ROW ? index + 1 : index - 1;
+  if (from >= START_ROW - 1) {
+    const rowRange = function(row) { return { sheetId: sheetId, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: 0, endColumnIndex: JIRA_LINKED_COLUMN }; };
+    requests.push({ copyPaste: { source: rowRange(from), destination: rowRange(index), pasteType: 'PASTE_DATA_VALIDATION' } });
+  }
   return requests;
 }
 function hdInsertionForm_(data) {
@@ -623,6 +629,7 @@ function hdInsertionForm_(data) {
   ['receiptDate', 'branch', 'requester', 'dev', 'system', 'type', 'priority', 'menu', 'sourceLink', 'jiraLink', 'title', 'details'].forEach(function(key) {
     result[key] = hdInsertText_(form[key], key === 'details' ? 12000 : key.indexOf('Link') >= 0 ? 2000 : 500);
   });
+  result.type = normalizeIssueType_(result.type);
   if (!result.title || !result.details || !['서울본사', '부산지사', '대전지사', '웨이투웨이', '기타'].includes(result.branch)) throw new Error('제목·상세 내용·지사를 확인해 주세요.');
   ['sourceLink', 'jiraLink'].forEach(function(key) { if (result[key] && !/^https?:\/\/[^\s]+$/i.test(result[key])) throw new Error('원문·Jira 링크 형식을 확인해 주세요.'); });
   return result;

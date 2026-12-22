@@ -13,7 +13,8 @@ function setup(options = {}) {
   const step = (name, ms) => {calls.push(name);now+=ms;};
   const sheet = {getRange: () => ({
     getValues: () => {step('read', 200);return [Array(11).fill('')];},
-    setValues: values => {step('write', 470);writes.push(values);if(options.failWrite)throw Error('private-write-error');},
+    clearDataValidations(){return this;},
+      setValues: values => {step('write', 470);writes.push(values);if(options.failWrite)throw Error('private-write-error');},
     setNumberFormat: () => {step('format',50);},
     setNote: () => {}
   })};
