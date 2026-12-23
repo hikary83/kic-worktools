@@ -281,6 +281,20 @@ test('외부 테넌트 링크/모르는 상태를 자동 판단하지 않는다'
   assert.equal(ctx.helpdeskJiraStatus_({ status: 'Cancelled', category: 'done' }), '반려');
 });
 
+test('CMS 개발완료는 처리중, 기획확인은 완료로 제안하고 색(category)이 달라도 같다', () => {
+  const ctx = setup([]).context;
+  for (const category of ['done', 'indeterminate']) {
+    assert.equal(ctx.helpdeskJiraStatus_({ status: '개발완료', category }), '처리중');
+    assert.equal(ctx.helpdeskJiraStatus_({ status: '기획확인', category }), '완료');
+  }
+  // 나머지 상태는 그대로
+  assert.equal(ctx.helpdeskJiraStatus_({ status: '배포확인', category: 'done' }), '완료');
+  assert.equal(ctx.helpdeskJiraStatus_({ status: '보류/불가', category: 'done' }), '완료');
+  assert.equal(ctx.helpdeskJiraStatus_({ status: '수정요청', category: 'indeterminate' }), '처리중');
+  assert.equal(ctx.helpdeskJiraStatus_({ status: 'Backlog', category: 'new' }), '예정');
+  assert.equal(ctx.helpdeskJiraStatus_({ status: '개발 완료', category: 'done' }), '완료');
+});
+
 // 업무 API의 Jira 직접 조회(backend/JiraSyncLookup.js). handler(path, payload)가 [응답코드, 본문]을 돌려줍니다.
 function loadLookup(handler, properties = { JIRA_ACCOUNT_EMAIL: 'test@example.test', JIRA_API_TOKEN: 'test' }) {
   const requests = [], fetchAllCalls = [];

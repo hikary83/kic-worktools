@@ -43,6 +43,9 @@ function helpdeskJiraStatus_(issue) {
   if (/반려|취소|거절|cancel|reject|won.?t (?:do|fix)|declined/i.test(name)) return '반려';
   if (['접수대기', '검토중', '예정', '처리중', '완료'].indexOf(name) !== -1) return name;
   if (/검토|review/i.test(name)) return '검토중';
+  // CMS 는 연도마다 색(category)이 달라 이름으로 정합니다: 2026년은 둘 다 완료, 2027년은 둘 다 진행 중.
+  if (name === '개발완료') return '처리중';
+  if (name === '기획확인') return '완료';
   if (issue.category === 'done') return '완료';
   if (issue.category === 'indeterminate') return '처리중';
   if (issue.category === 'new') return '예정';
