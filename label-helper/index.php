@@ -1,6 +1,6 @@
 <?php
 // 필증 조회 프로그램 (조회 전용). 이 PC 안(127.0.0.1)에서만 열리고, 업무 도구 화면이 보낸 요청만 받는다.
-// 켜기: start.cmd 더블클릭 / 끄기: 창 닫기
+// 켜기: 화면의 [조회] (처음 한 번 setup.cmd 로 등록) / 끄기: 화면의 [종료]. start.cmd 는 창을 띄워 켜는 예비 방법
 // DB 접속 정보는 이 PC에 이미 있는 설정 파일에서 읽기만 한다. 이 저장소에는 넣지 않는다.
 
 const ALLOWED_ORIGIN = 'https://hikary83.github.io';
@@ -210,7 +210,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // [종료]: 응답을 보낸 뒤 이 프로그램만 끈다
+    pclose(popen('start /b "" cmd /c "ping -n 2 127.0.0.1 >nul & taskkill /F /PID ' . getmypid() . ' >nul"', 'r'));
+    reply(200, ['off' => true]);
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') reply(405, ['error' => '조회만 할 수 있습니다.']);
+if (isset($_GET['ping'])) reply(200, ['on' => true]);
 
 $param = fn(string $k) => is_string($_GET[$k] ?? null) ? trim($_GET[$k]) : '';
 if (!isset(SERVERS[$param('server')])) reply(400, ['error' => '접속 서버를 선택해 주세요.']);

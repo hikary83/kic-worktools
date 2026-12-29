@@ -31,10 +31,10 @@
     }
   </script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <link href="css/kic-theme.css?v=3.3.1" rel="stylesheet" />
-  <script src="js/config.js?v=3.3.1"></script>
-  <script src="js/kic-sidebar.js?v=3.3.1"></script>
-  <script src="js/kic-common.js?v=3.3.1"></script>
+  <link href="css/kic-theme.css?v=3.3.2" rel="stylesheet" />
+  <script src="js/config.js?v=3.3.2"></script>
+  <script src="js/kic-sidebar.js?v=3.3.2"></script>
+  <script src="js/kic-common.js?v=3.3.2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha512-ZDSPMa/JM1D+7kdg2x3BsruQ6T/JpJo3jWDWkCZsP+5yVyp1KfESqLI+7RqB5k24F7p2cV7i2YHh/890y6P6Sw==" crossorigin="anonymous" defer></script>
   <style>
     body {
@@ -92,7 +92,10 @@
           <input id="calNo" required autocomplete="off" class="w-full border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-2xl px-3.5 py-2.5 text-sm focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-soft)] outline-none" placeholder="예: 26033383-1" />
         </div>
 
-        <button id="searchBtn" type="submit" class="kic-btn primary">조회</button>
+        <div class="flex gap-2">
+          <button id="searchBtn" type="submit" class="kic-btn primary flex-1">조회</button>
+          <button id="stopBtn" type="button" class="kic-btn" style="display:none" title="조회 프로그램 종료" aria-label="조회 프로그램 종료">종료</button>
+        </div>
         <div id="formStatus" role="status" class="status text-xs font-bold min-h-[18px] leading-relaxed"></div>
       </form>
 
@@ -185,6 +188,40 @@
 
     /* ---------- 지사 + 교정번호 조회 ---------- */
     let searchSeq = 0;
+    const OFF_MESSAGE = '조회 프로그램에 연결하지 못했습니다. 이 PC에서 처음 쓰면 label-helper 폴더의 setup.cmd 를 한 번 실행해 주세요. 브라우저가 이 PC의 앱에 연결해도 되는지 물으면 [허용]을 눌러 주세요.';
+    const wait = ms => new Promise(done => setTimeout(done, ms));
+    /** 켜져 있는지 보고 [종료] 버튼도 맞춘다 */
+    async function checkHelper(){
+      const on = await fetch(HELPER_URL + '?ping=1', { cache: 'no-store' }).then(() => true, () => false);
+      $('stopBtn').style.display = on ? '' : 'none';
+      return on;
+    }
+    function startHelper(){ location.href = 'kiclabel:start'; }   // setup.cmd 가 윈도우에 등록한 이름
+    async function turnOnHelper(isCurrent){
+      if(await checkHelper()) return true;
+      if(!isCurrent() || !/Windows/.test(navigator.userAgent)) return false;
+      setStatus('formStatus', '조회 프로그램을 켜고 있습니다. 브라우저가 앱을 열지 물으면 「항상 허용」을 체크하고 열어 주세요.', 'warn');
+      startHelper();
+      for(const until = Date.now() + 20000; Date.now() < until && isCurrent();){
+        await wait(400);
+        if(await checkHelper()) return true;
+      }
+      return false;
+    }
+    async function stopHelper(){
+      const btn = $('stopBtn');
+      btn.disabled = true;
+      setStatus('formStatus', '조회 프로그램을 종료하고 있습니다.', '');
+      let on = true;
+      for(let i = 0; i < 18 && on; i++){
+        // 두 번 켜져 있으면 한 번에 하나씩 꺼지므로, 남아 있으면 다시 보낸다 (하나가 꺼지는 데 2초쯤)
+        if(i % 6 === 0) await fetch(HELPER_URL, { method: 'POST' }).catch(() => {});
+        await wait(400);
+        on = await checkHelper();
+      }
+      btn.disabled = false;
+      setStatus('formStatus', on ? '조회 프로그램을 종료하지 못했습니다. 다시 눌러 주세요.' : '조회 프로그램을 종료했습니다. [조회]를 누르면 다시 켜집니다.', on ? 'err' : '');
+    }
     async function search(event){
       event.preventDefault();
       const seq = ++searchSeq;
@@ -192,11 +229,12 @@
       const btn = $('searchBtn');
       btn.disabled = true;
       $('result').innerHTML = '';
-      setStatus('formStatus', '조회하고 있습니다. 1~5초쯤 걸립니다.', '');
+      setStatus('formStatus', '', '');
       try {
-        let res;
-        try { res = await fetch(HELPER_URL + '?' + params, { cache: 'no-store' }); }
-        catch(e) { throw new Error('조회 프로그램에 연결하지 못했습니다. label-helper 폴더의 start.cmd 를 더블클릭해 켜고 다시 조회해 주세요. 브라우저가 이 PC의 앱에 연결해도 되는지 물으면 [허용]을 눌러 주세요.'); }
+        if(!await turnOnHelper(() => seq === searchSeq)) throw new Error(OFF_MESSAGE);
+        if(seq !== searchSeq) return;
+        setStatus('formStatus', '조회하고 있습니다. 1~5초쯤 걸립니다.', '');
+        const res = await fetch(HELPER_URL + '?' + params, { cache: 'no-store' }).catch(() => { throw new Error(OFF_MESSAGE); });
         const data = await res.json();
         if(!res.ok) throw new Error(data.error || '조회하지 못했습니다.');
         if(seq !== searchSeq) return;
@@ -234,6 +272,9 @@
       return req.list ? labelCard(req.list, 0, caption) : emptyBox(`${caption} · CMS에서 내용을 받지 못했습니다.`);
     }
     $('searchForm').addEventListener('submit', search);
+    $('stopBtn').addEventListener('click', stopHelper);
+    // 이 PC 연결을 이미 허용한 브라우저에서만 켜져 있는지 미리 본다. 아니면 화면을 열자마자 허용 창이 뜬다
+    navigator.permissions?.query({ name: 'local-network-access' }).then(p => { if(p.state === 'granted') checkHelper(); }).catch(() => {});
     // 조건을 바꾸면 이전 서버·지사의 결과가 남아 헷갈리지 않게 지운다
     $('searchForm').addEventListener('change', event => {
       if(event.target.id === 'calNo') return;

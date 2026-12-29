@@ -68,9 +68,14 @@ test('업무 도구 화면이 아닌 곳의 요청은 거절한다', { skip }, a
   const other = await call(good, { Origin: 'https://example.com' });
   assert.equal(other.statusCode, 403); assert.equal(other.headers['access-control-allow-origin'], undefined);
   assert.equal((await call(good, { Origin, Host: 'evil.example:' + port })).statusCode, 403, '다른 주소 이름으로 접근');
-  assert.equal((await call(good, { Origin }, 'POST')).statusCode, 405);
+  assert.equal((await call(good, { Origin }, 'DELETE')).statusCode, 405);
+  assert.equal((await call('', {}, 'POST')).statusCode, 403, '출처 없는 요청으로는 끌 수 없음');
+  assert.equal((await call('', { Origin: 'https://example.com' }, 'POST')).statusCode, 403, '다른 사이트에서는 끌 수 없음');
+  assert.equal((await call('?ping=1', { Origin })).statusCode, 200);
   assert.equal((await call('', { Origin }, 'OPTIONS')).statusCode, 204);
   for (const bad of ['?server=x&group=1&no=26000001-1', '?server=prod&group=5&no=26000001-1', "?server=prod&group=1&no=1'or'1", '?server=prod&group=1&no[]=1', '?server=prod&group=1']) {
     assert.equal((await call(bad, { Origin })).statusCode, 400, bad);
   }
+  assert.equal((await call('', { Origin }, 'POST')).statusCode, 200, '화면에서는 끌 수 있음');
+  for (let i = 0; server.exitCode === null; i++) { assert.ok(i < 80, '종료를 눌렀는데 계속 켜져 있음'); await new Promise(r => setTimeout(r, 100)); }
 });
