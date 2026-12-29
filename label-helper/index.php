@@ -65,8 +65,8 @@ function auto_notes(array $r, array $pill): array
     }
     $qr = (int)$r['kmc_idx'];
     $own = (int)$r['own_kmc_idx'];
-    if (!$qr) $notes[] = 'QR 번호가 비어 있습니다.' . ($own ? " (이 건에 저장된 장비 번호: $own)" : '');
-    elseif ($qr !== $own) $notes[] = "QR 번호가 이 건에 저장된 장비 번호($own)와 다릅니다.";
+    if (!$qr) $notes[] = 'QR은 찍히지만 CMI ID 대신 0이 들어갑니다.' . ($own ? " (이 건의 CMI ID: $own)" : '');
+    elseif ($qr !== $own) $notes[] = "QR에 이 건의 CMI ID가 아닌 다른 번호({$qr})가 들어갑니다. (이 건의 CMI ID: " . ($own ?: '없음') . ')';
     return $notes;
 }
 

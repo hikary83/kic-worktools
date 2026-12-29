@@ -38,8 +38,9 @@ test('값을 그대로 믿으면 안 되는 건은 안내를 붙인다', { skip 
   assert.deepEqual(notes({}), []);
   assert.match(notes({ koc_pil: 0, koc_pil_chaki: 0 })[0], /설정이 지워진/);
   assert.match(notes({}, { ...small, kpp_reg_date: '2026-12-01' })[0], /2026-12-01/);
-  assert.match(notes({ kmc_idx: null })[0], /비어 있습니다.*10/);
-  assert.match(notes({ kmc_idx: 99 })[0], /10\)와 다릅니다/);
+  assert.match(notes({ kmc_idx: null })[0], /0이 들어갑니다.*CMI ID: 10\)/);
+  assert.match(notes({ kmc_idx: 99 })[0], /다른 번호\(99\).*CMI ID: 10\)/);
+  assert.match(notes({ kmc_idx: 99, own_kmc_idx: null })[0], /CMI ID: 없음\)/);
 });
 
 test('여러 장 응답에서 찾는 번호 한 장만 꺼낸다', { skip }, () => {

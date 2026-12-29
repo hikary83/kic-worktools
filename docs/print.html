@@ -31,10 +31,11 @@
     }
   </script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <link href="css/kic-theme.css?v=3.3.0" rel="stylesheet" />
-  <script src="js/config.js?v=3.3.0"></script>
-  <script src="js/kic-sidebar.js?v=3.3.0"></script>
-  <script src="js/kic-common.js?v=3.3.0"></script>
+  <link href="css/kic-theme.css?v=3.3.1" rel="stylesheet" />
+  <script src="js/config.js?v=3.3.1"></script>
+  <script src="js/kic-sidebar.js?v=3.3.1"></script>
+  <script src="js/kic-common.js?v=3.3.1"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha512-ZDSPMa/JM1D+7kdg2x3BsruQ6T/JpJo3jWDWkCZsP+5yVyp1KfESqLI+7RqB5k24F7p2cV7i2YHh/890y6P6Sw==" crossorigin="anonymous" defer></script>
   <style>
     body {
       margin: 0;
@@ -142,17 +143,43 @@
       ];
       return [
         ...(String(list.label_type) === '0' ? [['품명', v('km_name')]] : []),
-        ['기기번호', v('kcs_machine')], ['교정일자', v('koc_calibration_date')], ['차기교정일자', v('koc_calibration_next_date')], ['QR 번호', v('kpo_cmi_idx') || '']
+        ['기기번호', v('kcs_machine')], ['교정일자', v('koc_calibration_date')], ['차기교정일자', v('koc_calibration_next_date')]
       ];
     }
-    function labelCard(list, i, caption){
+    // 출력 프로그램이 QR에 넣는 글자. 접수표찰은 교정번호, 필증은 CMI ID다.
+    // 자동 필증은 CMS가 번호 뒤에 쉼표를 붙여 보내고, 번호가 없어도 0을 보내 QR이 찍힌다. 요청 출력은 번호가 없으면 QR을 찍지 않는다.
+    function qrText(list, i, isAuto){
+      if(String(list.label_type) === '5') return String(list['koc_calibration_no' + i] ?? '');
+      const cmi = Number(list['kpo_cmi_idx' + i]) || 0;
+      return isAuto ? cmi + ',' : (cmi ? String(cmi) : '');
+    }
+    function qrFigure(value){
+      if(!value) return `<div class="w-28 shrink-0 text-center text-xs font-bold text-[var(--muted)]">QR 없음</div>`;
+      const shown = value.replace(/,$/, ''), missing = shown === '0';
+      let image = '';
+      if(window.qrcode){
+        const qr = qrcode(0, 'L');
+        qr.addData(value);
+        qr.make();
+        // 어두운 화면에서도 스캔되게 흰 바탕과 여백(4칸)을 둔다
+        const size = qr.getModuleCount();
+        let path = '';
+        for(let y = 0; y < size; y++) for(let x = 0; x < size; x++) if(qr.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`;
+        image = `<svg viewBox="-4 -4 ${size + 8} ${size + 8}" role="img" aria-label="QR 그림" shape-rendering="crispEdges" class="w-28 h-28 rounded-lg border border-[var(--line)]" style="background:#fff"><path d="${path}" fill="#000"/></svg>`;
+      }
+      return `<figure class="w-28 shrink-0 m-0 text-center">${image}<figcaption class="mt-1.5 text-xs font-bold break-all ${missing ? 'text-[var(--err)]' : 'text-[var(--muted)]'}">스캔하면 <span class="inline-block max-w-full">${escapeHtml(shown)}</span></figcaption></figure>`;
+    }
+    function labelCard(list, i, caption, isAuto){
       return `<div class="border border-[var(--line)] rounded-2xl p-4 bg-[var(--card)]">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-3 pb-2.5 border-b border-dashed border-[var(--line)]">
           <div class="font-extrabold text-sm text-[var(--ink)]">${escapeHtml(LABEL_TYPES[list.label_type] || '알 수 없는 용지')}<span class="ml-2 text-base">${escapeHtml(list['koc_calibration_no' + i])}</span></div>
           ${caption ? `<div class="text-xs text-[var(--muted)] font-medium">${escapeHtml(caption)}</div>` : ''}
         </div>
-        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">${labelFields(list, i).map(([name, value]) =>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-5">
+        ${qrFigure(qrText(list, i, isAuto))}
+        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs flex-1 min-w-0">${labelFields(list, i).map(([name, value]) =>
           `<div class="flex gap-2 min-w-0"><dt class="w-24 shrink-0 text-[var(--muted)] font-bold">${name}</dt><dd class="font-semibold text-[var(--ink)] min-w-0 break-words">${text(value)}</dd></div>`).join('')}</dl>
+        </div>
       </div>`;
     }
 
@@ -193,13 +220,13 @@
           ${renderAuto(item.auto)}
           <h3 class="text-sm font-bold text-[var(--ink)] mt-2">출력 요청 이력 ${item.requests.length}건${item.more ? ' (최근 것만)' : ''}</h3>
           ${item.requests.length ? item.requests.map(renderRequest).join('') : emptyBox('출력 요청 이력이 없습니다.')}
-        </article>`).join('') + `<p class="text-xs text-[var(--muted)] leading-relaxed">수동 입력을 뺀 나머지는 지금 DB 값으로 다시 만든 내용입니다. 출력한 뒤 기기번호나 교정일을 고쳤다면 실제 필증과 다를 수 있습니다.</p>`;
+        </article>`).join('') + `<p class="text-xs text-[var(--muted)] leading-relaxed">수동 입력을 뺀 나머지는 지금 DB 값으로 다시 만든 내용입니다. 출력한 뒤 기기번호나 교정일을 고쳤다면 실제 필증과 다를 수 있습니다. QR은 무늬 모양이 실물과 달라도 스캔하면 나오는 값이 같습니다. 필증에 QR을 넣기 시작한 2025년 초 이전 필증에는 QR이 없을 수 있습니다.</p>`;
     }
     function emptyBox(message){ return `<div class="border border-dashed border-[var(--line)] rounded-2xl p-5 text-center text-xs font-bold text-[var(--muted)]">${escapeHtml(message)}</div>`; }
     function renderAuto(auto){
       if(!auto) return emptyBox('자동으로 나온 필증 기록이 없습니다.');
       const issued = auto.issued.map(p => `${p.date} ${p.name}`).join(' / ');
-      return labelCard(auto.list, 0, `발행 기록 ${auto.issued.length}회 · ${issued}`)
+      return labelCard(auto.list, 0, `발행 기록 ${auto.issued.length}회 · ${issued}`, true)
         + (auto.notes.length ? `<ul class="bg-[var(--warn-soft)] border border-[var(--warn)] text-[var(--warn)] text-xs rounded-2xl p-4 leading-relaxed font-medium">${auto.notes.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : '');
     }
     function renderRequest(req){

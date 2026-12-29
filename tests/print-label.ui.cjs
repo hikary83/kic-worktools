@@ -27,7 +27,7 @@ const found = { no: '26000001-1', registered: true, more: false, auto: { list, n
         return answer ? route.fulfill({ status: answer.status || 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': site }, body: JSON.stringify(answer.body) }) : route.abort();
       }
       if (/kic21\.co\.kr|allorigins|corsproxy/.test(url.host)) errors.push('부르면 안 되는 주소: ' + url.host);
-      return url.hostname === 'cdn.tailwindcss.com' ? route.continue() : route.abort();
+      return url.hostname === 'cdn.tailwindcss.com' || url.pathname.includes('/qrcode-generator/') ? route.continue() : route.abort();
     });
     const page = await context.newPage();
     page.on('pageerror', e => errors.push(e.message));
@@ -44,6 +44,21 @@ const found = { no: '26000001-1', registered: true, more: false, auto: { list, n
     const text = await result.innerText();
     for (const want of ['교정필증(소)', '발행 기록 1회', '예시 안내', '출력 요청 이력 2건', '3장 함께 요청', '결재상신 화면', '빈칸', 'CMS에서 내용을 받지 못했습니다']) assert.ok(text.includes(want), want);
     assert.equal(await page.locator('#hack').count(), 0, '값은 글자로만 표시');
+    assert.deepEqual(await result.locator('figcaption').allInnerTexts(), ['스캔하면 10', '스캔하면 10']);
+    assert.equal(await result.locator('figure svg').count(), 2, '필증마다 QR 그림');
+
+    const qr = await page.evaluate(() => {
+      const label = (type, cmi) => ({ label_type: type, koc_calibration_no0: '26000001-1', kpo_cmi_idx0: cmi });
+      const texts = [qrText(label(1, 0), 0, true), qrText(label(0, 10), 0, true), qrText(label(1, 10), 0), qrText(label(1), 0), qrText(label(5), 0)];
+      const zero = qrFigure('0,'), none = qrFigure('');
+      const lib = window.qrcode; window.qrcode = undefined;
+      const offline = qrFigure('10,'); window.qrcode = lib;
+      return { texts, zero, none, offline };
+    });
+    assert.deepEqual(qr.texts, ['0,', '10,', '10', '', '26000001-1'], '출력 프로그램이 QR에 넣는 글자');
+    assert.match(qr.zero, /<svg.*--err.*스캔하면 <[^>]*>0</s, 'CMI ID가 없는 자동 필증은 0이 든 QR을 빨간 글씨로 표시');
+    assert.match(qr.none, /QR 없음/);
+    assert.ok(!qr.offline.includes('<svg') && /스캔하면 <[^>]*>10</.test(qr.offline), 'QR 도구를 못 받아도 값은 표시');
 
     await page.check('input[name="server"][value="dev"]');
     assert.equal(await result.innerText(), '', '서버를 바꾸면 이전 결과를 지움');
